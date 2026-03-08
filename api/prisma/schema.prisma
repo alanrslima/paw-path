@@ -1,0 +1,193 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum Role {
+  ADMIN
+  SHELTER_STAFF
+  ADOPTER
+}
+
+enum Species {
+  DOG
+  CAT
+  BIRD
+  RABBIT
+  OTHER
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum Size {
+  SMALL
+  MEDIUM
+  LARGE
+  EXTRA_LARGE
+}
+
+enum PetStatus {
+  AVAILABLE
+  ON_HOLD
+  ADOPTED
+}
+
+enum ApplicationStatus {
+  PENDING
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+// ─── Models ───────────────────────────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  phone        String?
+  role         Role     @default(ADOPTER)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  shelter       Shelter?
+  applications  Application[]
+  notifications Notification[]
+
+  @@index([email])
+  @@index([role])
+  @@map("users")
+}
+
+model Shelter {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  street      String
+  city        String
+  state       String
+  zipCode     String
+  phone       String
+  email       String
+  website     String?
+  logoUrl     String?
+  isApproved  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  ownerId String @unique
+  owner   User   @relation(fields: [ownerId], references: [id])
+  pets    Pet[]
+
+  @@index([isApproved])
+  @@index([city, state])
+  @@map("shelters")
+}
+
+model Pet {
+  id             String    @id @default(uuid())
+  name           String
+  species        Species
+  breed          String?
+  ageInMonths    Int
+  gender         Gender
+  size           Size
+  color          String?
+  description    String
+  temperament    String[]
+  isSterilized   Boolean   @default(false)
+  isVaccinated   Boolean   @default(false)
+  isMicrochipped Boolean   @default(false)
+  status         PetStatus @default(AVAILABLE)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  shelterId     String
+  shelter       Shelter       @relation(fields: [shelterId], references: [id])
+  photos        PetPhoto[]
+  healthRecords HealthRecord[]
+  applications  Application[]
+
+  @@index([status])
+  @@index([species])
+  @@index([shelterId])
+  @@map("pets")
+}
+
+model PetPhoto {
+  id        String  @id @default(uuid())
+  url       String
+  isPrimary Boolean @default(false)
+  petId     String
+  pet       Pet     @relation(fields: [petId], references: [id], onDelete: Cascade)
+
+  @@index([petId])
+  @@map("pet_photos")
+}
+
+model HealthRecord {
+  id          String   @id @default(uuid())
+  description String
+  recordedAt  DateTime @default(now())
+  petId       String
+  pet         Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+
+  @@map("health_records")
+}
+
+model Application {
+  id          String            @id @default(uuid())
+  status      ApplicationStatus @default(PENDING)
+  answers     Json
+  notes       String?
+  submittedAt DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  petId        String
+  pet          Pet          @relation(fields: [petId], references: [id])
+  adopterId    String
+  adopter      User         @relation(fields: [adopterId], references: [id])
+  appointments Appointment[]
+
+  @@unique([adopterId, petId])
+  @@index([status])
+  @@index([petId])
+  @@index([adopterId])
+  @@map("applications")
+}
+
+model Appointment {
+  id            String   @id @default(uuid())
+  scheduledAt   DateTime
+  notes         String?
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+  @@map("appointments")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  type      String
+  title     String
+  body      String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
